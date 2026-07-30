@@ -38,6 +38,12 @@ export default async function DashboardLayout({
               Suppliers
             </Link>
             <Link
+              href="/dashboard/matches"
+              className="text-sm text-slate-600 hover:text-slate-900"
+            >
+              Matches
+            </Link>
+            <Link
               href="/dashboard/upload"
               className="text-sm text-slate-600 hover:text-slate-900"
             >

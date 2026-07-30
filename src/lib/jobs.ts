@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { createAdminClient } from "@/lib/supabase/server";
 import { docxToText } from "@/lib/docx";
 import { extractKys } from "@/lib/gemini/kys";
+import { matchSupplierProducts } from "@/lib/gemini/matching";
 import type { JobType, GeminiJob, Supplier } from "@/lib/types";
 
 const MAX_ATTEMPTS = 5;
@@ -143,8 +144,7 @@ export async function processJob(admin: AdminClient, job: GeminiJob): Promise<vo
     if (job.job_type === "kys_extraction") {
       output = await processKysExtraction(admin, job);
     } else if (job.job_type === "product_matching") {
-      // Implemented in Phase 3 (product matching).
-      throw new Error("product_matching not yet implemented");
+      output = await matchSupplierProducts(admin, job);
     } else {
       throw new Error(`unknown job_type: ${job.job_type}`);
     }

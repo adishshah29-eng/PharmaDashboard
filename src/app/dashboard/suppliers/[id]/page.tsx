@@ -1,7 +1,19 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import type { Supplier, SupplierContact } from "@/lib/types";
+import { isAdmin } from "@/lib/auth";
+import type { Supplier, SupplierContact, SupplierOfferedProduct } from "@/lib/types";
+import { ProductUpload } from "./product-upload";
+
+interface MatchViewRow {
+  id: string;
+  product_name: string | null;
+  molecule: string | null;
+  priority_tier: string | null;
+  match_type: string | null;
+  confidence: string | null;
+  ai_reasoning: string | null;
+}
 
 export const dynamic = "force-dynamic";
 
@@ -49,6 +61,25 @@ export default async function SupplierDetailPage({
     .select("*")
     .eq("supplier_id", id)
     .order("created_at", { ascending: false });
+
+  const { data: offered } = await supabase
+    .from("supplier_offered_products")
+    .select("*")
+    .eq("supplier_id", id)
+    .order("product_name", { ascending: true });
+
+  const { data: matches } = await supabase
+    .from("match_export_view")
+    .select("id, product_name, molecule, priority_tier, match_type, confidence, ai_reasoning")
+    .eq("supplier_id", id);
+
+  const offeredList = (offered as SupplierOfferedProduct[] | null) ?? [];
+  const matchList = (matches as MatchViewRow[] | null) ?? [];
+  const fullMatches = matchList.filter((m) => m.match_type === "full");
+  const partialMatches = matchList.filter(
+    (m) => m.match_type === "partial_component",
+  );
+  const admin = await isAdmin();
 
   return (
     <div>
@@ -143,6 +174,99 @@ export default async function SupplierDetailPage({
           </ul>
         </section>
       </div>
+
+      <section className="mt-6 rounded-xl border border-slate-200 bg-white p-6">
+        <h2 className="font-medium text-slate-900">Match results</h2>
+        <p className="mt-1 text-sm text-slate-500">
+          Auto-generated from the priority list. Uncovered priority products are
+          shown in the cross-supplier coverage view.
+        </p>
+
+        <div className="mt-4 grid gap-6 lg:grid-cols-2">
+          <MatchList title={`Full matches (${fullMatches.length})`} rows={fullMatches} />
+          <MatchList
+            title={`Partial-component (${partialMatches.length})`}
+            rows={partialMatches}
+          />
+        </div>
+        {matchList.length === 0 && (
+          <p className="mt-4 text-sm text-slate-400">
+            No matches yet. Import a product list, then process the job queue.
+          </p>
+        )}
+      </section>
+
+      <section className="mt-6 rounded-xl border border-slate-200 bg-white p-6">
+        <h2 className="font-medium text-slate-900">
+          Offered products ({offeredList.length})
+        </h2>
+        {admin && (
+          <div className="mt-4">
+            <ProductUpload supplierId={s.id} />
+          </div>
+        )}
+        <div className="mt-4 overflow-x-auto">
+          <table className="min-w-full divide-y divide-slate-200 text-sm">
+            <thead className="bg-slate-50">
+              <tr>
+                {["product", "form", "composition", "reference", "moq"].map((h) => (
+                  <th key={h} className="px-3 py-2 text-left font-medium text-slate-600">
+                    {h}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {offeredList.map((p) => (
+                <tr key={p.id}>
+                  <td className="px-3 py-2 text-slate-800">{p.product_name ?? "—"}</td>
+                  <td className="px-3 py-2 text-slate-600">{p.pharma_form ?? "—"}</td>
+                  <td className="px-3 py-2 text-slate-600">{p.composition ?? "—"}</td>
+                  <td className="px-3 py-2 text-slate-600">{p.reference_product ?? "—"}</td>
+                  <td className="px-3 py-2 text-slate-600">{p.moq ?? "—"}</td>
+                </tr>
+              ))}
+              {offeredList.length === 0 && (
+                <tr>
+                  <td colSpan={5} className="px-3 py-6 text-center text-slate-400">
+                    No product list imported yet.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  );
+}
+
+function MatchList({ title, rows }: { title: string; rows: MatchViewRow[] }) {
+  return (
+    <div>
+      <h3 className="text-sm font-medium text-slate-700">{title}</h3>
+      <ul className="mt-2 space-y-2">
+        {rows.map((m) => (
+          <li key={m.id} className="rounded-md border border-slate-100 p-3">
+            <div className="flex items-center justify-between">
+              <span className="text-sm font-medium text-slate-800">
+                {m.product_name ?? "—"}
+              </span>
+              {m.confidence && (
+                <span className="rounded bg-slate-100 px-2 py-0.5 text-xs text-slate-500">
+                  {m.confidence}
+                </span>
+              )}
+            </div>
+            {m.ai_reasoning && (
+              <p className="mt-1 text-xs text-slate-500">{m.ai_reasoning}</p>
+            )}
+          </li>
+        ))}
+        {rows.length === 0 && (
+          <li className="text-sm text-slate-400">None.</li>
+        )}
+      </ul>
     </div>
   );
 }

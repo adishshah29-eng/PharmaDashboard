@@ -10,13 +10,7 @@ const CARDS: { kind: Kind; title: string; accept: string; hint: string }[] = [
     kind: "kys",
     title: "KYS form",
     accept: ".docx",
-    hint: "Supplier Know-Your-Supplier form (.docx).",
-  },
-  {
-    kind: "product_list",
-    title: "Product / quotation list",
-    accept: ".xlsx",
-    hint: "Supplier's offered products (.xlsx).",
+    hint: "Supplier Know-Your-Supplier form (.docx). Queued for extraction.",
   },
 ];
 
