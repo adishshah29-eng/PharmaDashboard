@@ -1,6 +1,7 @@
 "use server";
 
 import { createClient } from "@/lib/supabase/server";
+import { enqueueJob } from "@/lib/jobs";
 
 export type UploadResult = { ok: true; path: string } | { ok: false; error: string };
 
@@ -56,6 +57,15 @@ export async function uploadDocument(formData: FormData): Promise<UploadResult> 
 
   if (error) {
     return { ok: false, error: error.message };
+  }
+
+  // KYS forms get queued for Gemini extraction. Product lists are attached to
+  // a supplier and queued for matching from the supplier detail view (Phase 3).
+  if (kind === "kys") {
+    await enqueueJob(supabase, "kys_extraction", {
+      bucket: config.bucket,
+      path,
+    });
   }
 
   return { ok: true, path };

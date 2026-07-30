@@ -32,10 +32,22 @@ export default async function DashboardLayout({
               KYS Platform
             </Link>
             <Link
+              href="/dashboard/suppliers"
+              className="text-sm text-slate-600 hover:text-slate-900"
+            >
+              Suppliers
+            </Link>
+            <Link
               href="/dashboard/upload"
               className="text-sm text-slate-600 hover:text-slate-900"
             >
               Upload
+            </Link>
+            <Link
+              href="/dashboard/jobs"
+              className="text-sm text-slate-600 hover:text-slate-900"
+            >
+              Jobs
             </Link>
           </nav>
           <div className="flex items-center gap-4 text-sm">
