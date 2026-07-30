@@ -69,6 +69,14 @@ export default async function DashboardLayout({
             </Link>
             {profile?.role === "admin" && (
               <Link
+                href="/dashboard/import"
+                className="text-sm text-slate-600 hover:text-slate-900"
+              >
+                Import
+              </Link>
+            )}
+            {profile?.role === "admin" && (
+              <Link
                 href="/dashboard/exports"
                 className="text-sm text-slate-600 hover:text-slate-900"
               >
