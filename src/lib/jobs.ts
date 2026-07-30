@@ -161,17 +161,12 @@ export async function processJob(admin: AdminClient, job: GeminiJob): Promise<vo
   } catch (e) {
     const attempts = (job.attempts ?? 0) + 1;
     const message = e instanceof Error ? e.message : String(e);
-    const isRateLimit = /429|rate|quota/i.test(message);
-    // On rate-limit or transient error under the cap: back to pending for retry.
-    const status =
-      attempts < MAX_ATTEMPTS && (isRateLimit || true) ? "pending" : "failed";
+    // Under the attempt cap the job returns to 'pending' for automatic retry
+    // on the next queue drain; at the cap it's flagged 'failed' for manual look.
+    const status = attempts >= MAX_ATTEMPTS ? "failed" : "pending";
     await admin
       .from("gemini_jobs")
-      .update({
-        status: attempts >= MAX_ATTEMPTS ? "failed" : status,
-        attempts,
-        error: message,
-      })
+      .update({ status, attempts, error: message })
       .eq("id", job.id);
   }
 }

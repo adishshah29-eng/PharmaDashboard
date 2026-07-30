@@ -5,6 +5,7 @@ import { isAdmin } from "@/lib/auth";
 import type { Supplier, SupplierContact, SupplierOfferedProduct } from "@/lib/types";
 import { ProductUpload } from "./product-upload";
 import { AddNoteForm } from "./notes";
+import { RematchButton } from "./rematch-button";
 
 interface MatchViewRow {
   id: string;
@@ -183,11 +184,16 @@ export default async function SupplierDetailPage({
       </div>
 
       <section className="mt-6 rounded-xl border border-slate-200 bg-white p-6">
-        <h2 className="font-medium text-slate-900">Match results</h2>
-        <p className="mt-1 text-sm text-slate-500">
-          Auto-generated from the priority list. Uncovered priority products are
-          shown in the cross-supplier coverage view.
-        </p>
+        <div className="flex items-start justify-between">
+          <div>
+            <h2 className="font-medium text-slate-900">Match results</h2>
+            <p className="mt-1 text-sm text-slate-500">
+              Auto-generated from the priority list. Uncovered priority products
+              are shown in the cross-supplier coverage view.
+            </p>
+          </div>
+          {admin && <RematchButton supplierId={s.id} />}
+        </div>
 
         <div className="mt-4 grid gap-6 lg:grid-cols-2">
           <MatchList title={`Full matches (${fullMatches.length})`} rows={fullMatches} />
