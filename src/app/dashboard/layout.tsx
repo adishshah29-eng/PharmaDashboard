@@ -44,6 +44,18 @@ export default async function DashboardLayout({
               Matches
             </Link>
             <Link
+              href="/dashboard/coverage"
+              className="text-sm text-slate-600 hover:text-slate-900"
+            >
+              Coverage
+            </Link>
+            <Link
+              href="/dashboard/priority"
+              className="text-sm text-slate-600 hover:text-slate-900"
+            >
+              Priority
+            </Link>
+            <Link
               href="/dashboard/upload"
               className="text-sm text-slate-600 hover:text-slate-900"
             >
@@ -55,6 +67,14 @@ export default async function DashboardLayout({
             >
               Jobs
             </Link>
+            {profile?.role === "admin" && (
+              <Link
+                href="/dashboard/exports"
+                className="text-sm text-slate-600 hover:text-slate-900"
+              >
+                Exports
+              </Link>
+            )}
           </nav>
           <div className="flex items-center gap-4 text-sm">
             <span className="text-slate-500">

@@ -1,5 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
-import { buildQuery } from "@/lib/export/query";
+import { buildQuery, DATASETS } from "@/lib/export/query";
 import type { ExportFilters } from "@/lib/export/types";
 import { ExportButton } from "@/components/export-button";
 import { MatchesFilterBar } from "./filter-bar";
@@ -38,7 +38,10 @@ export default async function MatchesPage({
             suppliers.
           </p>
         </div>
-        <ExportButton filters={filters} />
+        <ExportButton
+          filters={filters}
+          availableColumns={DATASETS.matches.columns}
+        />
       </div>
 
       <div className="mt-4 rounded-xl border border-slate-200 bg-white p-4">

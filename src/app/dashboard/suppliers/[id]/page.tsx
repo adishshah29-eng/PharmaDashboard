@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { isAdmin } from "@/lib/auth";
 import type { Supplier, SupplierContact, SupplierOfferedProduct } from "@/lib/types";
 import { ProductUpload } from "./product-upload";
+import { AddNoteForm } from "./notes";
 
 interface MatchViewRow {
   id: string;
@@ -72,6 +73,12 @@ export default async function SupplierDetailPage({
     .from("match_export_view")
     .select("id, product_name, molecule, priority_tier, match_type, confidence, ai_reasoning")
     .eq("supplier_id", id);
+
+  const { data: notes } = await supabase
+    .from("actions_log")
+    .select("id, note, created_at")
+    .eq("supplier_id", id)
+    .order("created_at", { ascending: false });
 
   const offeredList = (offered as SupplierOfferedProduct[] | null) ?? [];
   const matchList = (matches as MatchViewRow[] | null) ?? [];
@@ -236,6 +243,28 @@ export default async function SupplierDetailPage({
             </tbody>
           </table>
         </div>
+      </section>
+
+      <section className="mt-6 rounded-xl border border-slate-200 bg-white p-6">
+        <h2 className="font-medium text-slate-900">Follow-up notes</h2>
+        <div className="mt-4">
+          <AddNoteForm supplierId={s.id} />
+        </div>
+        <ul className="mt-4 space-y-2">
+          {((notes as { id: string; note: string; created_at: string }[] | null) ?? []).map(
+            (n) => (
+              <li key={n.id} className="rounded-md bg-slate-50 px-3 py-2 text-sm">
+                <div className="text-xs text-slate-400">
+                  {new Date(n.created_at).toLocaleString()}
+                </div>
+                <div className="text-slate-700">{n.note}</div>
+              </li>
+            ),
+          )}
+          {(!notes || notes.length === 0) && (
+            <li className="text-sm text-slate-400">No notes yet.</li>
+          )}
+        </ul>
       </section>
     </div>
   );

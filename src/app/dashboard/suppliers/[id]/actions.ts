@@ -86,3 +86,29 @@ export async function rematch(supplierId: string): Promise<{ error?: string }> {
   revalidatePath("/dashboard/jobs");
   return {};
 }
+
+/** Add a follow-up note to the supplier's actions log. */
+export async function addNote(
+  supplierId: string,
+  formData: FormData,
+): Promise<{ error?: string }> {
+  const note = String(formData.get("note") ?? "").trim();
+  if (!note) return { error: "Note is empty." };
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { error: "Not authenticated." };
+
+  // Team members can add notes (RLS: admin write). Viewers are blocked by RLS.
+  const { error } = await supabase.from("actions_log").insert({
+    supplier_id: supplierId,
+    note,
+    created_by: user.id,
+  });
+  if (error) return { error: error.message };
+
+  revalidatePath(`/dashboard/suppliers/${supplierId}`);
+  return {};
+}
