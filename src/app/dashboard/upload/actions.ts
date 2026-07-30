@@ -1,0 +1,62 @@
+"use server";
+
+import { createClient } from "@/lib/supabase/server";
+
+export type UploadResult = { ok: true; path: string } | { ok: false; error: string };
+
+const KIND_CONFIG = {
+  kys: {
+    bucket: "kys-documents",
+    ext: ".docx",
+    mime: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  },
+  product_list: {
+    bucket: "product-lists",
+    ext: ".xlsx",
+    mime: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  },
+} as const;
+
+type Kind = keyof typeof KIND_CONFIG;
+
+/**
+ * Uploads a KYS .docx or product .xlsx to the matching Supabase Storage bucket.
+ * Storage RLS restricts writes to authenticated team members (see migration).
+ */
+export async function uploadDocument(formData: FormData): Promise<UploadResult> {
+  const kind = String(formData.get("kind") ?? "") as Kind;
+  const file = formData.get("file");
+
+  if (!(kind in KIND_CONFIG)) {
+    return { ok: false, error: "Unknown document type." };
+  }
+  if (!(file instanceof File) || file.size === 0) {
+    return { ok: false, error: "Please choose a file to upload." };
+  }
+
+  const config = KIND_CONFIG[kind];
+  if (!file.name.toLowerCase().endsWith(config.ext)) {
+    return { ok: false, error: `Expected a ${config.ext} file.` };
+  }
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) {
+    return { ok: false, error: "Not authenticated." };
+  }
+
+  const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+  const path = `${user.id}/${Date.now()}-${safeName}`;
+
+  const { error } = await supabase.storage
+    .from(config.bucket)
+    .upload(path, file, { contentType: config.mime, upsert: false });
+
+  if (error) {
+    return { ok: false, error: error.message };
+  }
+
+  return { ok: true, path };
+}

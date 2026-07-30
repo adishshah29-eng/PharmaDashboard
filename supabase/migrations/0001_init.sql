@@ -1,0 +1,245 @@
+-- ============================================================================
+-- Supplier KYS & Product Matching Platform — initial schema (Phase 1)
+-- Auth: email + password (Supabase Auth). Roles: admin | viewer via profiles.
+-- Apply with: supabase db push   (or paste into the SQL editor)
+-- ============================================================================
+
+-- ---------------------------------------------------------------------------
+-- PROFILES — the team allow-list. A row here == access; role drives read/write.
+-- ---------------------------------------------------------------------------
+create table if not exists profiles (
+  id uuid primary key references auth.users(id) on delete cascade,
+  full_name text,
+  role text not null default 'viewer' check (role in ('admin', 'viewer')),
+  created_at timestamptz default now()
+);
+
+-- Helper: is the current user a team member (has a profile row)?
+create or replace function is_team_member() returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from profiles where id = auth.uid());
+$$;
+
+-- Helper: is the current user an admin?
+create or replace function is_admin() returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from profiles where id = auth.uid() and role = 'admin');
+$$;
+
+-- ---------------------------------------------------------------------------
+-- SUPPLIERS (from KYS forms)
+-- ---------------------------------------------------------------------------
+create table if not exists suppliers (
+  id uuid primary key default gen_random_uuid(),
+  legal_name text not null,
+  country text,
+  status text check (status in ('prospect','in_negotiation','active','under_review')),
+  evaluator text,
+  evaluated_at date,
+  year_incorporated text,
+  website text,
+  registered_address text,
+  parent_company text,
+  peps_flag boolean,
+  product_categories text,
+  manufacturing_type text,
+  facilities_count int,
+  facilities_cities text,
+  export_countries text,
+  turnover_global numeric,
+  turnover_export numeric,
+  turnover_domestic numeric,
+  current_ca_distributor text,
+  regulatory jsonb,
+  technical jsonb,
+  commercial jsonb,
+  ethics jsonb,
+  attachments jsonb,
+  red_flags text,
+  outstanding_info text,
+  preliminary_recommendation text,
+  source_file_path text,
+  raw_extraction jsonb,
+  created_at timestamptz default now(),
+  updated_at timestamptz default now()
+);
+
+-- ---------------------------------------------------------------------------
+-- SUPPLIER CONTACTS (Section B — one-to-many)
+-- ---------------------------------------------------------------------------
+create table if not exists supplier_contacts (
+  id uuid primary key default gen_random_uuid(),
+  supplier_id uuid references suppliers(id) on delete cascade,
+  role text,
+  name text,
+  title text,
+  email text,
+  phone text
+);
+
+-- ---------------------------------------------------------------------------
+-- STATUS HISTORY
+-- ---------------------------------------------------------------------------
+create table if not exists supplier_status_history (
+  id uuid primary key default gen_random_uuid(),
+  supplier_id uuid references suppliers(id) on delete cascade,
+  status text,
+  changed_fields jsonb,
+  source_file_path text,
+  created_at timestamptz default now()
+);
+
+-- ---------------------------------------------------------------------------
+-- PRIORITY PRODUCT LIST
+-- ---------------------------------------------------------------------------
+create table if not exists priority_products (
+  id uuid primary key default gen_random_uuid(),
+  product_name text not null,
+  molecule text,
+  strength text,
+  form text,
+  priority_tier text check (priority_tier in ('high','medium','low')),
+  prospective_suppliers text,
+  action_taken text,
+  created_at timestamptz default now()
+);
+
+-- ---------------------------------------------------------------------------
+-- SUPPLIER OFFERED PRODUCTS (raw)
+-- ---------------------------------------------------------------------------
+create table if not exists supplier_offered_products (
+  id uuid primary key default gen_random_uuid(),
+  supplier_id uuid references suppliers(id) on delete cascade,
+  product_name text,
+  pharma_form text,
+  pack_size text,
+  composition text,
+  reference_product text,
+  be_reference_product text,
+  moq text,
+  batch_size text,
+  source_file_path text,
+  created_at timestamptz default now()
+);
+
+-- ---------------------------------------------------------------------------
+-- MATCHES (AI output — core of the system)
+-- ---------------------------------------------------------------------------
+create table if not exists matches (
+  id uuid primary key default gen_random_uuid(),
+  priority_product_id uuid references priority_products(id),
+  supplier_offered_product_id uuid references supplier_offered_products(id),
+  supplier_id uuid references suppliers(id),
+  match_type text check (match_type in ('full','partial_component','none')),
+  dossier_status text,
+  price_fob text,
+  remarks text,
+  ai_reasoning text,
+  confidence text,
+  gemini_model_used text,
+  created_at timestamptz default now()
+);
+
+-- ---------------------------------------------------------------------------
+-- ACTIONS LOG
+-- ---------------------------------------------------------------------------
+create table if not exists actions_log (
+  id uuid primary key default gen_random_uuid(),
+  supplier_id uuid references suppliers(id),
+  priority_product_id uuid references priority_products(id),
+  note text,
+  created_by uuid references auth.users(id),
+  created_at timestamptz default now()
+);
+
+-- ---------------------------------------------------------------------------
+-- JOB QUEUE (rate-limit-safe Gemini processing)
+-- ---------------------------------------------------------------------------
+create table if not exists gemini_jobs (
+  id uuid primary key default gen_random_uuid(),
+  job_type text check (job_type in ('kys_extraction','product_matching')),
+  status text check (status in ('pending','processing','done','failed')) default 'pending',
+  input_ref jsonb,
+  output jsonb,
+  error text,
+  attempts int default 0,
+  created_at timestamptz default now(),
+  processed_at timestamptz
+);
+
+-- ---------------------------------------------------------------------------
+-- EXPORT AUDIT (who exported what, with which filters)
+-- ---------------------------------------------------------------------------
+create table if not exists export_log (
+  id uuid primary key default gen_random_uuid(),
+  exported_by uuid references auth.users(id),
+  dataset text,
+  format text,
+  filters jsonb,
+  row_count int,
+  created_at timestamptz default now()
+);
+
+-- ============================================================================
+-- ROW-LEVEL SECURITY
+-- Baseline: team members read; admins write. profiles is self-readable.
+-- ============================================================================
+alter table profiles                  enable row level security;
+alter table suppliers                 enable row level security;
+alter table supplier_contacts         enable row level security;
+alter table supplier_status_history   enable row level security;
+alter table priority_products         enable row level security;
+alter table supplier_offered_products enable row level security;
+alter table matches                   enable row level security;
+alter table actions_log               enable row level security;
+alter table gemini_jobs               enable row level security;
+alter table export_log                enable row level security;
+
+-- profiles: a user can read their own profile; admins can read/write all.
+create policy "own profile readable" on profiles
+  for select using (id = auth.uid() or is_admin());
+create policy "admins manage profiles" on profiles
+  for all using (is_admin()) with check (is_admin());
+
+-- Reusable team-read + admin-write on each data table.
+do $$
+declare t text;
+begin
+  foreach t in array array[
+    'suppliers','supplier_contacts','supplier_status_history',
+    'priority_products','supplier_offered_products','matches',
+    'actions_log','gemini_jobs'
+  ]
+  loop
+    execute format('create policy "team read" on %I for select using (is_team_member());', t);
+    execute format('create policy "admin write" on %I for all using (is_admin()) with check (is_admin());', t);
+  end loop;
+end $$;
+
+-- export_log: any team member may write their own audit row and read the log.
+create policy "team read export_log" on export_log
+  for select using (is_team_member());
+create policy "team insert own export_log" on export_log
+  for insert with check (exported_by = auth.uid());
+
+-- ============================================================================
+-- STORAGE BUCKETS (private) for uploaded source documents
+-- ============================================================================
+insert into storage.buckets (id, name, public)
+values ('kys-documents', 'kys-documents', false),
+       ('product-lists', 'product-lists', false)
+on conflict (id) do nothing;
+
+-- Team members can read; team members can upload into their own folder
+-- (path prefix = their user id). Objects are never public.
+create policy "team read source docs" on storage.objects
+  for select using (
+    bucket_id in ('kys-documents','product-lists') and is_team_member()
+  );
+
+create policy "team upload own source docs" on storage.objects
+  for insert with check (
+    bucket_id in ('kys-documents','product-lists')
+    and is_team_member()
+    and (storage.foldername(name))[1] = auth.uid()::text
+  );
