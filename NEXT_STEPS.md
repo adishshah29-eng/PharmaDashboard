@@ -41,7 +41,7 @@ new ones as they surface. It's meant to be edited by hand.
 
 ## P1 — correctness gaps
 
-- [ ] **Matches/Coverage/Offered-products exports are still curated, not
+- [x] **Matches/Coverage/Offered-products exports are still curated, not
       full-column.** Only the Suppliers export was fixed to include every
       column (this session). `matches` (in `src/lib/export/query.ts`) is
       missing `remarks` and `gemini_model_used`; there's no dedicated

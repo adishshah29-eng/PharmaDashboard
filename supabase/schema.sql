@@ -327,3 +327,23 @@ create index if not exists idx_gemini_jobs_status_created
   on gemini_jobs (status, created_at);
 
 create index if not exists idx_export_log_created on export_log (created_at desc);
+- -   U p d a t e   c o v e r a g e _ m a t r i x   t o   i n c l u d e   a l l   m a t c h - r e l a t e d   c o l u m n s   f o r   f u l l - c o l u m n   e x p o r t s .  
+ c r e a t e   o r   r e p l a c e   v i e w   c o v e r a g e _ m a t r i x  
+ w i t h   ( s e c u r i t y _ i n v o k e r   =   o n )   a s  
+ s e l e c t  
+     p p . i d   a s   p r i o r i t y _ p r o d u c t _ i d ,  
+     p p . p r o d u c t _ n a m e ,  
+     p p . p r i o r i t y _ t i e r ,  
+     p p . m o l e c u l e ,  
+     s . l e g a l _ n a m e   a s   s u p p l i e r ,  
+     m . m a t c h _ t y p e ,  
+     m . d o s s i e r _ s t a t u s ,  
+     m . p r i c e _ f o b ,  
+     m . r e m a r k s ,  
+     m . c o n f i d e n c e ,  
+     m . a i _ r e a s o n i n g ,  
+     m . g e m i n i _ m o d e l _ u s e d  
+ f r o m   p r i o r i t y _ p r o d u c t s   p p  
+ l e f t   j o i n   m a t c h e s   m   o n   m . p r i o r i t y _ p r o d u c t _ i d   =   p p . i d  
+ l e f t   j o i n   s u p p l i e r s   s   o n   s . i d   =   m . s u p p l i e r _ i d ;  
+ 

@@ -1,5 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import { ExportButton } from "@/components/export-button";
+import { DATASETS } from "@/lib/export/query";
 import type { ExportFilters } from "@/lib/export/types";
 
 export const dynamic = "force-dynamic";
@@ -74,7 +75,7 @@ export default async function CoveragePage() {
             suppliers.
           </p>
         </div>
-        <ExportButton filters={filters} />
+        <ExportButton filters={filters} availableColumns={DATASETS.coverage.columns} />
       </div>
 
       {/* Gap list */}

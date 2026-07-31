@@ -17,6 +17,18 @@ function filtersFromParams(sp: Record<string, string | undefined>): ExportFilter
   };
 }
 
+const LIST_COLUMNS = [
+  "product_name",
+  "molecule",
+  "priority_tier",
+  "supplier",
+  "match_type",
+  "dossier_status",
+  "price_fob",
+  "confidence",
+  "created_at",
+];
+
 export default async function MatchesPage({
   searchParams,
 }: {
@@ -26,7 +38,10 @@ export default async function MatchesPage({
   const filters = filtersFromParams(sp);
 
   const supabase = await createClient();
-  const { rows, columns } = await buildQuery(supabase, filters);
+  const { rows, columns } = await buildQuery(supabase, {
+    ...filters,
+    columns: LIST_COLUMNS,
+  });
 
   return (
     <div>

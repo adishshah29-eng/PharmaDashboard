@@ -6,6 +6,8 @@ import type { Supplier, SupplierContact, SupplierOfferedProduct } from "@/lib/ty
 import { ProductUpload } from "./product-upload";
 import { AddNoteForm } from "./notes";
 import { RematchButton } from "./rematch-button";
+import { ExportButton } from "@/components/export-button";
+import { DATASETS } from "@/lib/export/query";
 
 interface MatchViewRow {
   id: string;
@@ -210,9 +212,15 @@ export default async function SupplierDetailPage({
       </section>
 
       <section className="mt-6 rounded-xl border border-slate-200 bg-white p-6">
-        <h2 className="font-medium text-slate-900">
-          Offered products ({offeredList.length})
-        </h2>
+        <div className="flex items-start justify-between">
+          <h2 className="font-medium text-slate-900">
+            Offered products ({offeredList.length})
+          </h2>
+          <ExportButton 
+            filters={{ dataset: "offered_products", where: { supplier_id: s.id } }} 
+            availableColumns={DATASETS.offered_products.columns}
+          />
+        </div>
         {admin && (
           <div className="mt-4">
             <ProductUpload supplierId={s.id} />
