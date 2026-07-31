@@ -1,15 +1,22 @@
 # Multi-Agent Development Loop
 
 A repeatable loop for turning a task (usually a [`NEXT_STEPS.md`](./NEXT_STEPS.md)
-item, sometimes a fresh ask) into shipped, verified code using multiple agent
-sessions in Antigravity: **Plan → parallel Review → Gate → Implement →
-Verify**, one subtask at a time.
+item, sometimes a fresh ask) into shipped, verified code: **Plan → parallel
+Review → Gate → Implement → Verify**, one subtask at a time.
 
-This file is the source of truth every agent in the loop reads first. The
-actual per-role instructions are in [`agent-prompts/`](./agent-prompts/) — one
-self-contained file per role, meant to be pasted as the task/kickoff prompt
-for a new Antigravity agent session. Start with
-[`agent-prompts/orchestrator-kickoff.md`](./agent-prompts/orchestrator-kickoff.md).
+This file is the source of truth every skill in the loop reads first. The
+loop is implemented as real [Antigravity Agent
+Skills](https://antigravity.google/docs/skills) under
+[`.agent/skills/`](./.agent/skills/) — one skill per role — chained together
+by the [`.agent/workflows/dev-loop.md`](./.agent/workflows/dev-loop.md)
+workflow, invokable as `/dev-loop` in chat. Each skill is also independently
+callable on its own (either by name/slash-command, or automatically when
+your message matches its `description`).
+
+Loop artifacts (`plan.md`, review verdicts, subtask reports) are real files
+under `.agent/loop/`, not copy-pasted between chat turns — every skill reads
+and writes them directly, so the current state of any in-progress task is
+always just "open the file."
 
 ---
 
@@ -17,41 +24,38 @@ for a new Antigravity agent session. Start with
 
 ```mermaid
 flowchart TD
-  A[Task: one NEXT_STEPS.md item or a fresh ask] --> B[Planner: break into subtasks → plan.md]
-  B --> C1[Reviewer: Correctness]
-  B --> C2[Reviewer: Architecture]
-  B --> C3[Reviewer: Security]
-  B --> C4[Reviewer: Scope]
+  A[Task: one NEXT_STEPS.md item or a fresh ask] --> B[plan-task -> .agent/loop/plan.md]
+  B --> C1[review-correctness]
+  B --> C2[review-architecture]
+  B --> C3[review-security]
+  B --> C4[review-scope]
   C1 & C2 & C3 & C4 --> D{Gate: all approve, all BLOCKING findings resolved?}
   D -- no --> B
   D -- yes, after 2 failed revision cycles --> Z[Escalate to human]
-  D -- yes --> E[Implementer: subtask 1..N, one at a time]
-  E --> F[Verifier: independent check]
+  D -- yes --> E[implement-subtask: one subtask at a time]
+  E --> F[verify-subtask: independent check]
   F -- FAIL --> E
   F -- FAIL 3x on same subtask --> Z
   F -- PASS --> G[Commit. Check off NEXT_STEPS.md if applicable]
-  G --> H{More subtasks in this plan?}
+  G --> H{More subtasks in plan.md?}
   H -- yes --> E
   H -- no --> I[Task complete]
 ```
 
-The four reviewers run **concurrently, independently** — each reads the same
-`plan.md`, none sees the others' findings before writing their own. That's
-the point: four different lenses catching different classes of problem
-without groupthink.
+The four reviewer skills run **concurrently, independently** — each reads
+the same `.agent/loop/plan.md`, none reads the others' verdict files before
+writing its own. That's the point: four different lenses catching different
+classes of problem without groupthink.
 
-## Roles
+## Roles → skills
 
-| Role | Reads | Produces | Writes code? |
-|---|---|---|---|
-| Planner | task + `SUPER_CONTEXT.md` + `DECISIONS.md` | `plan.md` | No |
-| Reviewer (×4) | `plan.md` only | one verdict file, independently | No |
-| Gate | all 4 verdicts | go / revise / escalate decision | No |
-| Implementer | approved `plan.md` | code, one subtask at a time | Yes |
-| Verifier | one subtask's diff + its acceptance criteria | pass/fail verdict | No — checks only, never fixes |
-
-The Gate isn't a separate agent session — it's a checklist you (or whichever
-agent you designate) apply once all 4 reviews are in. See below.
+| Role | Skill | Reads | Writes | Writes code? |
+|---|---|---|---|---|
+| Planner | [`plan-task`](./.agent/skills/plan-task/SKILL.md) | task + `SUPER_CONTEXT.md` + `DECISIONS.md` | `.agent/loop/plan.md`, `.agent/loop/task.md` | No |
+| Reviewer ×4 | [`review-correctness`](./.agent/skills/review-correctness/SKILL.md), [`review-architecture`](./.agent/skills/review-architecture/SKILL.md), [`review-security`](./.agent/skills/review-security/SKILL.md), [`review-scope`](./.agent/skills/review-scope/SKILL.md) | `.agent/loop/plan.md` only | `.agent/loop/review-<lens>.md`, independently | No |
+| Gate | *(applied by whichever agent runs `/dev-loop`, not a separate skill)* | all 4 `review-*.md` | go / revise / escalate decision | No |
+| Implementer | [`implement-subtask`](./.agent/skills/implement-subtask/SKILL.md) | approved `plan.md` | code + `.agent/loop/subtask-<n>-report.md` | Yes |
+| Verifier | [`verify-subtask`](./.agent/skills/verify-subtask/SKILL.md) | one subtask's plan entry + report | `.agent/loop/subtask-<n>-verify.md` | No — checks only, never fixes |
 
 ## Gate rules
 
@@ -62,22 +66,27 @@ agent you designate) apply once all 4 reviews are in. See below.
 - `NON-BLOCKING` findings don't block approval — note them; if they're real
   but out of scope for this task, add them to `NEXT_STEPS.md` instead of
   gold-plating the current plan.
-- **Max 2 revision cycles.** If the plan still isn't approved after the
-  Planner has revised it twice in response to reviewer feedback, stop and
-  escalate to a human with a summary of what the reviewers disagree about.
-  Don't loop indefinitely chasing consensus.
-- **Verifier `FAIL`** sends the *same* subtask back to the Implementer with
-  the specific failure. **Max 3 implement→verify retries per subtask**
-  before escalating to a human — a subtask failing verification 3 times
-  usually means the plan itself was wrong, not just the implementation.
+- **Max 2 revision cycles.** If the plan still isn't approved after
+  `plan-task` has revised it twice in response to reviewer feedback, stop
+  and escalate to a human with a summary of what the reviewers disagree
+  about. Don't loop indefinitely chasing consensus.
+- **`verify-subtask` FAIL** sends the *same* subtask back to
+  `implement-subtask` with the specific failure. **Max 3 implement→verify
+  retries per subtask** before escalating to a human — a subtask failing
+  verification 3 times usually means the plan itself was wrong, not just
+  the implementation.
 - A subtask that touches **auth, RLS, migrations, or bulk data mutation** is
-  high-risk by definition (see the Security reviewer's checklist) — the Gate
+  high-risk by definition (see `review-security`'s checklist) — the gate
   should read those reviews personally rather than just checking for the
   word `APPROVE`.
 
 ## Artifact formats
 
-### `plan.md` (Planner's output)
+All loop artifacts live under `.agent/loop/` and are overwritten per active
+task (this is a working scratch area, not a history log — commit/archive
+manually if you want to keep a past plan).
+
+### `.agent/loop/plan.md` (`plan-task`'s output)
 
 ```markdown
 ## Goal
@@ -102,7 +111,7 @@ agent you designate) apply once all 4 reviews are in. See below.
 - <anything a human or reviewer should weigh in on>
 ```
 
-### Reviewer verdict (all 4 reviewers use this shape)
+### `.agent/loop/review-<lens>.md` (each of the 4 reviewer skills)
 
 ```markdown
 [BLOCKING|NON-BLOCKING] <subtask #> — <the problem> — <concrete scenario where it breaks>
@@ -111,7 +120,7 @@ agent you designate) apply once all 4 reviews are in. See below.
 VERDICT: APPROVE | APPROVE WITH CHANGES | REJECT
 ```
 
-### Verifier verdict
+### `.agent/loop/subtask-<n>-verify.md` (`verify-subtask`)
 
 ```markdown
 VERDICT: PASS | FAIL
@@ -120,7 +129,7 @@ VERDICT: PASS | FAIL
 causing W" — not "improve error handling">
 ```
 
-## Project guardrails (every role must know these)
+## Project guardrails (every skill must know these)
 
 Pulled from what's actually true about this codebase today — see
 [`SUPER_CONTEXT.md`](./SUPER_CONTEXT.md) for the full explanation of each:
@@ -149,42 +158,39 @@ Pulled from what's actually true about this codebase today — see
 - **Check off `NEXT_STEPS.md`** when a tracked item is completed; add new
   items there (not inline TODOs) if something new surfaces mid-task.
 
-## How to run this in Antigravity
+## How to run this
 
-1. Pick one task — a `NEXT_STEPS.md` item, or paste a fresh ask.
-2. Open an agent session, paste
-   [`agent-prompts/orchestrator-kickoff.md`](./agent-prompts/orchestrator-kickoff.md)
-   with the task filled in. It acts as Planner and stops after producing
-   `plan.md` — it will not start implementing.
-3. Open **4 more agent sessions concurrently** (this is the "parallel
-   reviewers" part) — one per file in `agent-prompts/reviewer-*.md`, each
-   pasted with the `plan.md` content appended. Let them run at the same
-   time; don't show one reviewer's output to another.
-4. Apply the Gate rules above to the 4 verdicts. If revision is needed, go
-   back to step 2 with the consolidated feedback appended to the task
-   (bounded to 2 cycles).
-5. Once approved, open an agent session with
-   [`agent-prompts/implementer.md`](./agent-prompts/implementer.md) plus the
-   approved `plan.md`. It works one subtask at a time and stops after each.
-6. After each subtask, open a **fresh** agent session (separate context from
-   the Implementer — independent eyes matter) with
-   [`agent-prompts/verifier.md`](./agent-prompts/verifier.md), the subtask's
-   plan entry, and the Implementer's diff/report.
-7. On `PASS`: commit, check off `NEXT_STEPS.md` if applicable, move to the
-   next subtask (back to step 5) or the next task (back to step 1).
+**Full loop, one command:** type `/dev-loop` in Antigravity chat, followed
+by the task (a `NEXT_STEPS.md` item, or a fresh ask). It runs the whole
+sequence in [`.agent/workflows/dev-loop.md`](./.agent/workflows/dev-loop.md)
+— plan, dispatch the 4 reviewers, apply the gate, implement one subtask,
+verify it, repeat — stopping to report if it hits a revision/retry limit or
+finishes.
 
-Antigravity's exact menu/UI names may differ from version to version — what
-matters is the mechanic (several concurrent agent sessions, artifact-based
-review before proceeding), not precise button paths. Adapt step 3 in
-particular to however your version of Antigravity dispatches parallel agent
-work.
+**One step at a time:** call any individual skill directly — either by
+typing its slash command (e.g. `/plan-task`, `/review-security`) or just
+describing what you want in natural language; Antigravity matches your
+message against each skill's `description` and loads the matching one
+automatically. Useful for re-running a single reviewer after a plan
+revision, or for kicking off `verify-subtask` on its own after manually
+tweaking something `implement-subtask` produced.
+
+Antigravity's exact chat/command mechanics may shift between versions —
+what matters structurally is `.agent/skills/*/SKILL.md` (individual
+capabilities, YAML `name` + `description` frontmatter) and
+`.agent/workflows/*.md` (named pipelines invoked as slash commands that
+chain skills together). If a future version changes the folder convention,
+update the paths here and in each `SKILL.md`'s frontmatter — the loop logic
+itself doesn't change.
 
 ## How to extend
 
-- **Add a 5th reviewer lens:** copy `agent-prompts/reviewer-scope.md`, swap
-  in the new lens's checklist, add it to step 3 above and to the Roles table.
+- **Add a 5th reviewer lens:** create `.agent/skills/review-<lens>/SKILL.md`
+  modeled on `review-scope/SKILL.md`, swap in the new checklist, add it to
+  step 3 of `.agent/workflows/dev-loop.md` and to the Roles table above.
 - **Change gate strictness:** edit the "Gate rules" section — e.g. require
-  unanimous `APPROVE` (no `APPROVE WITH CHANGES`) for high-risk subtasks.
+  unanimous `APPROVE` (no `APPROVE WITH CHANGES`) for high-risk subtasks —
+  and mirror the change in `dev-loop.md` step 4.
 - **Change retry limits:** edit the "Max 2 revision cycles" / "Max 3
-  implement→verify retries" numbers above if they're too tight or too loose
-  in practice.
+  implement→verify retries" numbers above and in `dev-loop.md` steps 4/6 if
+  they're too tight or too loose in practice.
