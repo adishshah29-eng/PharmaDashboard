@@ -1,3 +1,7 @@
+---
+description: Runs the full plan -> parallel review -> gate -> implement -> verify loop end-to-end for one task, chaining the plan-task, review-*, implement-subtask, and verify-subtask skills.
+---
+
 # /dev-loop
 
 Runs this repo's full plan → parallel-review → gate → implement → verify
