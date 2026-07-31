@@ -11,9 +11,11 @@ import type { ExportFilters, ExportFormat } from "@/lib/export/types";
 export function ExportButton({
   filters,
   availableColumns,
+  label = "Export",
 }: {
   filters: ExportFilters;
   availableColumns?: string[];
+  label?: string;
 }) {
   const [busy, setBusy] = useState<ExportFormat | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -62,7 +64,7 @@ export function ExportButton({
 
   return (
     <div className="relative flex items-center gap-2">
-      <span className="text-sm text-slate-500">Export</span>
+      <span className="text-sm text-slate-500">{label}</span>
       {availableColumns && availableColumns.length > 0 && (
         <button
           onClick={() => setPickerOpen((o) => !o)}

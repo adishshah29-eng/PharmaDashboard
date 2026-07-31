@@ -1,8 +1,7 @@
+import { flattenCell } from "./format";
+
 function escapeCell(value: unknown): string {
-  if (value === null || value === undefined) return "";
-  let s: string;
-  if (typeof value === "object") s = JSON.stringify(value);
-  else s = String(value);
+  let s = flattenCell(value);
   if (/[",\n\r]/.test(s)) {
     s = `"${s.replace(/"/g, '""')}"`;
   }

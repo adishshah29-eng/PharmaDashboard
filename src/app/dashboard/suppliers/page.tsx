@@ -7,6 +7,21 @@ import { SuppliersFilterBar } from "./filter-bar";
 
 export const dynamic = "force-dynamic";
 
+// Curated columns for the on-screen table — the full record (including every
+// regulatory/technical/commercial/ethics/attachments detail and contacts) is
+// on each supplier's detail page. Exports are NOT limited to this list — see
+// the Export button below, which defaults to every column on the table.
+const LIST_COLUMNS = [
+  "legal_name",
+  "country",
+  "status",
+  "evaluator",
+  "manufacturing_type",
+  "export_countries",
+  "turnover_global",
+  "turnover_export",
+];
+
 function filtersFromParams(sp: Record<string, string | undefined>): ExportFilters {
   const where: ExportFilters["where"] = {};
   if (sp.status) where.status = [sp.status];
@@ -29,7 +44,12 @@ export default async function SuppliersPage({
   const filters = filtersFromParams(sp);
 
   const supabase = await createClient();
-  const { rows, columns } = await buildQuery(supabase, filters);
+  // Table display uses the curated column list; the export (below) is
+  // independent and defaults to every column on the suppliers table.
+  const { rows, columns } = await buildQuery(supabase, {
+    ...filters,
+    columns: LIST_COLUMNS,
+  });
 
   return (
     <div>
@@ -38,13 +58,22 @@ export default async function SuppliersPage({
           <h1 className="text-2xl font-semibold text-slate-900">Suppliers</h1>
           <p className="mt-1 text-sm text-slate-500">
             {rows.length} supplier{rows.length === 1 ? "" : "s"} match your
-            filters.
+            filters. This table shows key fields — open a supplier for the full
+            record, or use Export for every column.
           </p>
         </div>
-        <ExportButton
-          filters={filters}
-          availableColumns={DATASETS.suppliers.columns}
-        />
+        <div className="flex items-center gap-4">
+          <ExportButton
+            filters={filters}
+            availableColumns={DATASETS.suppliers.columns}
+            label="Suppliers"
+          />
+          <ExportButton
+            filters={{ dataset: "supplier_contacts" }}
+            availableColumns={DATASETS.supplier_contacts.columns}
+            label="Contacts"
+          />
+        </div>
       </div>
 
       <div className="mt-4 rounded-xl border border-slate-200 bg-white p-4">

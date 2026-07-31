@@ -1,4 +1,5 @@
 import ExcelJS from "exceljs";
+import { flattenCell } from "./format";
 
 /** Serialize rows to a formatted .xlsx buffer (frozen header, auto width). */
 export async function toXlsx(
@@ -22,7 +23,7 @@ export async function toXlsx(
     const flat: Record<string, unknown> = {};
     for (const c of columns) {
       const v = row[c];
-      flat[c] = v !== null && typeof v === "object" ? JSON.stringify(v) : v;
+      flat[c] = v !== null && typeof v === "object" ? flattenCell(v) : v;
     }
     ws.addRow(flat);
   }

@@ -2,7 +2,8 @@ export type ExportDataset =
   | "suppliers"
   | "matches"
   | "coverage"
-  | "offered_products";
+  | "offered_products"
+  | "supplier_contacts";
 
 export type ExportFormat = "csv" | "xlsx";
 
