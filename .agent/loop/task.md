@@ -1,1 +1,1 @@
-Fix Matches/Coverage/Offered-products exports to be full-column
+Fix Bulk KYS import so it writes a status-history audit row

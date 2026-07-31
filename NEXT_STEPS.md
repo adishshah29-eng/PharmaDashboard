@@ -48,7 +48,7 @@ new ones as they surface. It's meant to be edited by hand.
       Offered-products list/export page at all (only visible per-supplier on
       the detail page, with no export button there). Apply the same
       "curated table view, full export" pattern used for Suppliers.
-- [ ] **Bulk KYS import doesn't write a status-history audit row.**
+- [x] **Bulk KYS import doesn't write a status-history audit row.**
       `importKysDatabase` (`src/app/dashboard/import/actions.ts`) updates
       `suppliers` directly with no diff logged to `supplier_status_history`.
       The single-`.docx` extraction path (`src/lib/jobs.ts`

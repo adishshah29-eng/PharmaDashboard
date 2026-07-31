@@ -1,3 +1,3 @@
 VERDICT: APPROVE
 
-The plan accurately breaks down the task into addressing Matches, Coverage, and Offered-products exports. The acceptance criteria are testable (verify that the export file contains the missing columns/all columns, while the UI only shows a curated list). Dependencies are correct (none), and edge cases (like how Coverage handles the heatmap UI) are addressed appropriately.
+The plan accurately solves the missing status-history audit row issue during bulk KYS imports by reusing the exact same diffing logic from `jobs.ts`. Extracting the logic ensures consistency across both ingestion pathways.

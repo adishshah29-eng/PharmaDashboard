@@ -1,3 +1,3 @@
-[NON-BLOCKING] 2 — View RLS Preservation — When creating `0004_update_coverage_view.sql`, ensure that the `create or replace view` statement includes `with (security_invoker = on)`. This is essential to ensure that the view continues to enforce the underlying tables' RLS policies for the querying user. 
+VERDICT: APPROVE
 
-VERDICT: APPROVE WITH CHANGES
+The plan relies on existing auth models (`isAdmin()` is already wrapping the `importKysDatabase` server action). Inserts to `supplier_status_history` are correctly authorized, and we are just changing the data gathered for the existing action. No RLS risk.

@@ -4,6 +4,7 @@ import { docxToText } from "@/lib/docx";
 import { extractKys } from "@/lib/gemini/kys";
 import { matchSupplierProducts } from "@/lib/gemini/matching";
 import type { JobType, GeminiJob, Supplier } from "@/lib/types";
+import { diffSupplier } from "@/lib/supplier-diff";
 
 const MAX_ATTEMPTS = 5;
 
@@ -23,39 +24,7 @@ export async function enqueueJob(
     .insert({ job_type: jobType, status: "pending", input_ref: inputRef });
 }
 
-/** Fields we track for status-history diffs when a KYS is re-uploaded. */
-const DIFF_FIELDS: (keyof Supplier)[] = [
-  "country",
-  "status",
-  "evaluator",
-  "year_incorporated",
-  "website",
-  "registered_address",
-  "parent_company",
-  "product_categories",
-  "manufacturing_type",
-  "facilities_cities",
-  "export_countries",
-  "turnover_global",
-  "turnover_export",
-  "turnover_domestic",
-  "red_flags",
-  "outstanding_info",
-  "preliminary_recommendation",
-];
 
-function diffSupplier(
-  prev: Partial<Supplier>,
-  next: Partial<Supplier>,
-): Record<string, { from: unknown; to: unknown }> {
-  const changes: Record<string, { from: unknown; to: unknown }> = {};
-  for (const field of DIFF_FIELDS) {
-    if ((prev[field] ?? null) !== (next[field] ?? null)) {
-      changes[field] = { from: prev[field] ?? null, to: next[field] ?? null };
-    }
-  }
-  return changes;
-}
 
 async function downloadFile(
   admin: AdminClient,

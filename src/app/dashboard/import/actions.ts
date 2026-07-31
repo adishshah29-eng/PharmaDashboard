@@ -4,6 +4,8 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { isAdmin } from "@/lib/auth";
 import { parseKysDatabase } from "@/lib/kys-import";
+import { diffSupplier } from "@/lib/supplier-diff";
+import type { Supplier } from "@/lib/types";
 
 export type ImportResult =
   | { ok: true; inserted: number; updated: number }
@@ -55,12 +57,24 @@ export async function importKysDatabase(
 
     const { data: existing } = await supabase
       .from("suppliers")
-      .select("id")
+      .select("*")
       .ilike("legal_name", legalName)
       .maybeSingle();
 
     let supplierId: string;
     if (existing) {
+      const changes = diffSupplier(
+        existing as Supplier,
+        row as unknown as Supplier
+      );
+      if (Object.keys(changes).length > 0) {
+        await supabase.from("supplier_status_history").insert({
+          supplier_id: existing.id,
+          status: (row.status as string | undefined) ?? existing.status,
+          changed_fields: changes,
+          source_file_path: file.name,
+        });
+      }
       await supabase.from("suppliers").update(row).eq("id", existing.id);
       supplierId = existing.id;
       await supabase.from("supplier_contacts").delete().eq("supplier_id", supplierId);
