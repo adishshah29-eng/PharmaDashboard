@@ -1,10 +1,9 @@
 # Subtask 1 Report
 
 ## Changes Made
-- Created `src/lib/supplier-diff.ts`.
-- Extracted `DIFF_FIELDS` and `diffSupplier` from `src/lib/jobs.ts` into `src/lib/supplier-diff.ts`.
-- Updated `src/lib/jobs.ts` to import `diffSupplier` from the newly created utility file instead of declaring it inline.
+- Modified `src/app/dashboard/import/actions.ts` to shallow merge JSONB detail groups (`regulatory`, `technical`, `commercial`, `ethics`, `attachments`) during bulk KYS re-import.
+- Ensured this merge occurs *before* diffing, meaning the audit history accurately reflects the final merged object and doesn't erase fields missing from the spreadsheet.
 
 ## Verification
-- Both `npm run build` and `tsc` succeeded without type errors, confirming the extraction and imports are valid.
-- The shared utility is now available for the bulk import route.
+- Both `npm run build` and `tsc` succeeded without type errors.
+- The bulk importer now preserves existing JSONB properties from prior Gemini extractions or earlier spreadsheet versions.

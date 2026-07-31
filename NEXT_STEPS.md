@@ -57,7 +57,7 @@ new ones as they surface. It's meant to be edited by hand.
       spreadsheet currently leaves no change trail — inconsistent with the
       single-upload path and a gap for anyone auditing what changed between
       versions.
-- [ ] **Re-importing a KYS spreadsheet can silently shrink a jsonb detail
+- [x] **Re-importing a KYS spreadsheet can silently shrink a jsonb detail
       group.** In `kys-import.ts`, each jsonb group (`regulatory`,
       `technical`, `commercial`, `ethics`, `attachments`) is built fresh from
       whatever cells are non-empty in the *new* file and then the whole

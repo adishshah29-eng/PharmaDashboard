@@ -1,3 +1,3 @@
 VERDICT: APPROVE
 
-The plan is well-scoped. It strictly restricts itself to the audit row creation issue and deliberately leaves the separate JSONB issue to a different task. Subtasks are cleanly separated.
+The plan is well-scoped, targeting only the exact issue described in NEXT_STEPS.md (the JSONB shrinking on re-import).

@@ -1,28 +1,22 @@
 ## Goal
-Ensure that the bulk KYS import pathway (`importKysDatabase`) logs changes to the `supplier_status_history` table in the exact same way as the single-document extraction pathway (`processKysExtraction`).
+Prevent JSONB detail groups (like `regulatory`, `technical`, `commercial`, `ethics`, `attachments`) from being fully overwritten and losing fields when a bulk KYS spreadsheet is re-imported.
 
 ## Subtasks
-1. **Extract diffing logic to a shared utility**
-   - **Changes:** Create `src/lib/supplier-diff.ts`. Move `DIFF_FIELDS` and `diffSupplier` out of `src/lib/jobs.ts` and into this new file, making them exported functions/constants. Update `src/lib/jobs.ts` to import them from the new file.
-   - **Acceptance criteria:** `src/lib/jobs.ts` successfully imports and uses the extracted logic.
+1. **Shallow merge JSONB fields on bulk update**
+   - **Changes:** In `src/app/dashboard/import/actions.ts`, when updating an `existing` supplier:
+     - Identify JSONB group fields (`"regulatory", "technical", "commercial", "ethics", "attachments"`).
+     - For any group present in `row`, shallow merge it with the corresponding group in `existing` (`{ ...existing[g], ...row[g] }`) and update `row[g]`.
+     - Do this *before* calling `diffSupplier` so the audit log accurately reflects the merged changes.
+   - **Acceptance criteria:** Updating an existing supplier via bulk import merges JSONB groups instead of completely overwriting them.
    - **Depends on:** none
    - **Risk:** low
 
-2. **Add audit logging to bulk import**
-   - **Changes:** In `src/app/dashboard/import/actions.ts`:
-     - Modify the `existing` query for suppliers to select all columns `*` rather than just `id`.
-     - Import and use `diffSupplier`.
-     - Before updating an existing supplier, if `diffSupplier` returns changes, `insert` a row into `supplier_status_history` capturing the `status`, `changed_fields`, and `source_file_path`.
-   - **Acceptance criteria:** Re-importing a bulk spreadsheet with changes creates a diff record in `supplier_status_history`.
-   - **Depends on:** 1
-   - **Risk:** medium (involves bulk data mutation logic)
-
 ## Explicitly out of scope
-- We are not addressing the JSONB shrinking issue during re-imports in this task (that is a separate P1).
-- We are not building a UI to view these audit logs beyond what is already on the supplier detail page.
+- We are not changing the structure of the JSONB fields or adding deep merge (shallow merge is sufficient for these flat key-value pairs).
+- We are not changing the Gemini extraction update logic (it currently just overwrites or creates, which is fine since Gemini produces a complete snapshot).
 
 ## Guardrail checklist
-- **RLS:** N/A (inserts use existing admin-enabled mutation logic; no new tables).
+- **RLS:** N/A (mutations use admin).
 - **Gemini calls:** N/A.
 - **Export pattern:** N/A.
 - **Secrets:** N/A.

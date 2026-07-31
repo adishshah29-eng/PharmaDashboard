@@ -63,6 +63,14 @@ export async function importKysDatabase(
 
     let supplierId: string;
     if (existing) {
+      const JSONB_GROUPS = ["regulatory", "technical", "commercial", "ethics", "attachments"];
+      for (const g of JSONB_GROUPS) {
+        if (row[g] && typeof row[g] === "object") {
+          const existingGroup = existing[g as keyof typeof existing];
+          row[g] = { ...(typeof existingGroup === "object" && existingGroup !== null ? existingGroup : {}), ...(row[g] as object) };
+        }
+      }
+
       const changes = diffSupplier(
         existing as Supplier,
         row as unknown as Supplier
