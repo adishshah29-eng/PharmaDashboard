@@ -26,3 +26,6 @@ yarn-error.log*
 # typescript
 next-env.d.ts
 *.tsbuildinfo
+
+# supabase CLI cache
+supabase/.temp/
