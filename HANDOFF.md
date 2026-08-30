@@ -51,17 +51,26 @@ the full prioritized list. The headline gaps:
 
 ## Environment / access notes
 
-- **This Claude session cannot reach the live Supabase project.** The
-  sandbox's network policy blocks outbound access to
-  `pnbbjjdzgzrbbqucczya.supabase.co` (proxy returns 403), and the direct
-  Postgres endpoint is IPv6-only with raw TCP blocked here anyway. So: no
-  migration has been applied *from this session*, no login has been created
-  *from this session*, and the Gemini pipeline has never been exercised from
-  here. All of that has to happen from the user's own machine, which has
-  normal network access.
+- **This Claude session cannot reach Supabase at all, by design.** Confirmed
+  as a domain-wide organization policy block (403 on `supabase.com`,
+  `api.supabase.com`, and every project subdomain tried across two different
+  Supabase projects/accounts) — not project-specific, not a credentials
+  issue. The direct Postgres endpoint is also IPv6-only with raw TCP blocked
+  here regardless. So: no migration has ever been applied *from this
+  session*, no login has ever been created *from this session*. That has to
+  happen from the user's own machine/browser, which has normal network
+  access — see README §3 for the schema-apply + admin-user steps.
+- **The Gemini API is reachable from here** (unlike Supabase) — verified
+  working with a real key: both a raw `generateContent` call (200 OK) and
+  the schema-enforced JSON-mode path `generateJson()` actually uses. See
+  `NEXT_STEPS.md` for what's still unverified (the full upload → job queue →
+  `suppliers`-row app flow, as opposed to the underlying Gemini call itself).
 - `.env.local` exists in the repo working directory (git-ignored, never
-  pushed) with the Supabase URL/anon key/service-role key already filled in.
-  `GEMINI_API_KEY` and a real `CRON_SECRET` still need to be set.
+  pushed) with Supabase URL/anon/service-role keys and a working
+  `GEMINI_API_KEY` filled in. The Supabase project has changed at least once
+  since this file was first written — if credentials stop working, that's
+  probably why; get fresh ones from the current project's Settings → API.
+  `CRON_SECRET` is still a local placeholder, not a real production secret.
 - **The Supabase service_role key and DB password were shared in the chat
   transcript and should be treated as compromised** — rotate both before
   going further if that hasn't happened yet (see `NEXT_STEPS.md` P0).
