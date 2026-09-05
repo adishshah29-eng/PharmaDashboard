@@ -2,8 +2,14 @@ import { generateObject } from 'ai';
 import { createGoogleGenerativeAI } from '@ai-sdk/google';
 import { z } from 'zod';
 
-// Free tier serves Flash / Flash-Lite only. Flash-Lite for cheap tabular
-// extraction; Flash for the matching-with-reasoning step. Overridable via env.
+/**
+ * Model selection — free tier serves Flash / Flash-Lite only (see plan §1).
+ * Flash-Lite for cheap tabular extraction; Flash for the matching-with-reasoning
+ * step. Uses Google's rolling "-latest" aliases rather than a dated model ID —
+ * verified 2026-08 that gemini-2.0-flash/-flash-lite (the previous hardcoded
+ * defaults) are no longer served at all; pinning a specific dated model here
+ * risks the same silent staleness recurring. Overridable via env either way.
+ */
 export const MODEL_EXTRACTION =
   process.env.GEMINI_MODEL_EXTRACTION ?? "gemini-flash-lite-latest";
 export const MODEL_MATCHING =

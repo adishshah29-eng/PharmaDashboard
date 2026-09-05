@@ -12,18 +12,24 @@ new ones as they surface. It's meant to be edited by hand.
 
 ## P0 — blocking real use
 
-- [ ] **Gemini pipeline has never run against real data.** `GEMINI_API_KEY`
-      is empty in `.env.local`. Extraction (`src/lib/gemini/kys.ts`) and
-      matching (`src/lib/gemini/matching.ts`) are typecheck/build-verified
-      only — never executed. Get a key, upload one real KYS `.docx`, run one
-      real product-list match, and read the actual Gemini output before
-      trusting this in production.
-- [ ] **Verify the Gemini model IDs are still current.** Defaults in
-      `src/lib/gemini/client.ts` are `gemini-2.0-flash-lite` /
-      `gemini-2.0-flash`. Check Google's current model list before relying on
-      these — free-tier model names/availability change over time, and a
-      wrong ID fails loud (job goes to `failed`) but silently if nobody's
-      watching the Jobs page.
+- [x] **Verify the Gemini model IDs are still current.** *(2026-08)* Checked
+      against the real `/v1beta/models` list for a live key —
+      `gemini-2.0-flash-lite` / `gemini-2.0-flash` (the old hardcoded
+      defaults) are no longer served at all. `src/lib/gemini/client.ts` now
+      defaults to Google's rolling `gemini-flash-lite-latest` /
+      `gemini-flash-latest` aliases instead of a dated model, specifically so
+      this doesn't silently go stale again. Re-verify if you ever pin a
+      specific dated model here.
+- [ ] **Gemini pipeline has never run through the actual app.** *(2026-08:
+      partially resolved)* `GEMINI_API_KEY` is now set and verified — a live
+      key was tested both via raw `generateContent` (200 OK) and via the
+      exact schema-enforced JSON-mode call `generateJson()` uses (correctly
+      extracted `legal_name`/`country`/`gmp_valid` from a natural-language
+      sentence). What's still unverified: the **full app flow** — upload a
+      real KYS `.docx` through `/dashboard/upload`, let the job queue run
+      `processKysExtraction`, confirm a real `suppliers` row gets written
+      correctly; then a real product-list match through `matchSupplierProducts`
+      end to end.
 - [ ] **Validate matching quality against a known-good answer set**, per the
       original plan's Phase 3 checkpoint — does the model reproduce something
       like the Centaur ground truth (X Full / Y Partial / rest None) on your
