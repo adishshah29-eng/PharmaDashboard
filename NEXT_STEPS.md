@@ -68,7 +68,7 @@ new ones as they surface. It's meant to be edited by hand.
       skipped, not written) — only the jsonb groups. Fix: merge new keys into
       the existing jsonb object instead of replacing it wholesale, or make
       the loss explicit with a confirmation step.
-- [ ] **Priority products have no de-dup.** `addPriorityProduct` and
+- [x] **Priority products have no de-dup.** `addPriorityProduct` and
       `importPriorityProducts` (`src/app/dashboard/priority/actions.ts`)
       always `insert`, never upsert. Re-importing the same priority list (or
       adding overlapping entries) creates duplicate rows, which then
@@ -76,7 +76,7 @@ new ones as they surface. It's meant to be edited by hand.
       Needs either a uniqueness constraint (e.g. on
       `product_name + strength + form`) with upsert semantics, or an explicit
       "replace the whole list" import mode.
-- [ ] **Job queue has a race condition.** `processPendingJobs`
+- [x] **Job queue has a race condition.** `processPendingJobs`
       (`src/lib/jobs.ts`) selects `status = 'pending'` rows and only flips a
       row to `'processing'` once it starts working on it — there's no
       atomic claim. If the cron and someone's manual "Process pending" click

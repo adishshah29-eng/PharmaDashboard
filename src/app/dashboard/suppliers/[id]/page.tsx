@@ -9,6 +9,13 @@ import { RematchButton } from "./rematch-button";
 import { ExportButton } from "@/components/export-button";
 import { DATASETS } from "@/lib/export/query";
 
+const STATUS_STYLE: Record<string, string> = {
+  prospect: "bg-slate-100 text-slate-600",
+  in_negotiation: "bg-amber-100 text-amber-700",
+  active: "bg-emerald-100 text-emerald-700",
+  under_review: "bg-blue-100 text-blue-700",
+};
+
 interface MatchViewRow {
   id: string;
   product_name: string | null;
@@ -103,7 +110,11 @@ export default async function SupplierDetailPage({
         {s.legal_name}
       </h1>
       {s.status && (
-        <span className="mt-1 inline-block rounded bg-slate-100 px-2 py-0.5 text-xs text-slate-600">
+        <span
+          className={`mt-1 inline-block rounded px-2 py-0.5 text-xs font-medium ${
+            STATUS_STYLE[s.status] ?? "bg-slate-100 text-slate-600"
+          }`}
+        >
           {s.status.replace(/_/g, " ")}
         </span>
       )}
@@ -194,7 +205,21 @@ export default async function SupplierDetailPage({
               are shown in the cross-supplier coverage view.
             </p>
           </div>
-          {admin && <RematchButton supplierId={s.id} />}
+          <div className="flex items-center gap-3">
+            <Link
+              href={`/dashboard/suppliers/${s.id}/scorecard`}
+              className="rounded-md border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50"
+            >
+              Score card
+            </Link>
+            <Link
+              href={`/dashboard/suppliers/${s.id}/report`}
+              className="rounded-md border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50"
+            >
+              Match report
+            </Link>
+            {admin && <RematchButton supplierId={s.id} />}
+          </div>
         </div>
 
         <div className="mt-4 grid gap-6 lg:grid-cols-2">

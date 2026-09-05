@@ -63,7 +63,7 @@ export function ExportButton({
   }
 
   return (
-    <div className="relative flex items-center gap-2">
+    <div className="relative flex items-center gap-2 rounded-md border border-slate-200 bg-slate-50 px-2 py-1.5">
       <span className="text-sm text-slate-500">{label}</span>
       {availableColumns && availableColumns.length > 0 && (
         <button

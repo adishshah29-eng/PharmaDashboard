@@ -8,13 +8,16 @@ export type UploadResult = { ok: true; path: string } | { ok: false; error: stri
 const KIND_CONFIG = {
   kys: {
     bucket: "kys-documents",
-    ext: ".docx",
-    mime: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    extensions: {
+      ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      ".pdf": "application/pdf",
+    },
   },
   product_list: {
     bucket: "product-lists",
-    ext: ".xlsx",
-    mime: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    extensions: {
+      ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    },
   },
 } as const;
 
@@ -36,9 +39,17 @@ export async function uploadDocument(formData: FormData): Promise<UploadResult> 
   }
 
   const config = KIND_CONFIG[kind];
-  if (!file.name.toLowerCase().endsWith(config.ext)) {
-    return { ok: false, error: `Expected a ${config.ext} file.` };
+  const lowerName = file.name.toLowerCase();
+  const ext = Object.keys(config.extensions).find((e) => lowerName.endsWith(e)) as
+    | keyof typeof config.extensions
+    | undefined;
+  if (!ext) {
+    return {
+      ok: false,
+      error: `Expected one of: ${Object.keys(config.extensions).join(", ")}.`,
+    };
   }
+  const mime = config.extensions[ext];
 
   const supabase = await createClient();
   const {
@@ -53,7 +64,7 @@ export async function uploadDocument(formData: FormData): Promise<UploadResult> 
 
   const { error } = await supabase.storage
     .from(config.bucket)
-    .upload(path, file, { contentType: config.mime, upsert: false });
+    .upload(path, file, { contentType: mime, upsert: false });
 
   if (error) {
     return { ok: false, error: error.message };

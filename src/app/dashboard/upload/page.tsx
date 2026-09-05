@@ -9,8 +9,8 @@ const CARDS: { kind: Kind; title: string; accept: string; hint: string }[] = [
   {
     kind: "kys",
     title: "KYS form",
-    accept: ".docx",
-    hint: "Supplier Know-Your-Supplier form (.docx). Queued for extraction.",
+    accept: ".docx,.pdf",
+    hint: "Supplier Know-Your-Supplier form (.docx or .pdf). Queued for extraction.",
   },
 ];
 
@@ -39,13 +39,13 @@ function UploadCard({ kind, title, accept, hint }: (typeof CARDS)[number]) {
         name="file"
         accept={accept}
         required
-        className="mt-4 block w-full text-sm text-slate-600 file:mr-4 file:rounded-md file:border-0 file:bg-slate-900 file:px-4 file:py-2 file:text-sm file:font-medium file:text-white hover:file:bg-slate-800"
+        className="mt-4 block w-full text-sm text-slate-600 file:mr-4 file:rounded-md file:border-0 file:bg-blue-600 file:px-4 file:py-2 file:text-sm file:font-medium file:text-white hover:file:bg-blue-700"
       />
 
       <button
         type="submit"
         disabled={isPending}
-        className="mt-4 rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-60"
+        className="mt-4 rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-60"
       >
         {isPending ? "Uploading…" : "Upload"}
       </button>

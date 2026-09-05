@@ -61,6 +61,11 @@ export async function uploadProductList(
     return { ok: false, error: "No product rows found in the spreadsheet." };
   }
 
+  // Re-uploading replaces the prior product list rather than appending to it
+  // — a supplier has one current product list, and this also means a bad
+  // parse (fixed and re-uploaded) doesn't leave stale rows behind.
+  await supabase.from("supplier_offered_products").delete().eq("supplier_id", supplierId);
+
   const { error: insertError } = await supabase
     .from("supplier_offered_products")
     .insert(
@@ -85,6 +90,75 @@ export async function rematch(supplierId: string): Promise<{ error?: string }> {
   await enqueueJob(supabase, "product_matching", { supplier_id: supplierId });
   revalidatePath("/dashboard/jobs");
   return {};
+}
+
+/**
+ * Sync this supplier's matched priority products: append the supplier's
+ * legal name into prospective_suppliers (dedup, comma-joined — existing
+ * text is never clobbered), and leave a default action_taken note if the
+ * field is still empty. This is the "update priority product status with
+ * company name" step of the KYS -> match -> priority-list flow.
+ */
+export async function syncPriorityProspects(
+  supplierId: string,
+): Promise<{ updated?: number; error?: string }> {
+  if (!(await isAdmin())) return { error: "Admin only." };
+  const supabase = await createClient();
+
+  const { data: supplier } = await supabase
+    .from("suppliers")
+    .select("legal_name")
+    .eq("id", supplierId)
+    .maybeSingle();
+  if (!supplier) return { error: "Supplier not found." };
+  const legalName = supplier.legal_name as string;
+
+  const { data: matches } = await supabase
+    .from("matches")
+    .select("priority_product_id, match_type")
+    .eq("supplier_id", supplierId)
+    .in("match_type", ["full", "partial_component"]);
+
+  const priorityIds = [
+    ...new Set(
+      ((matches as { priority_product_id: string | null }[] | null) ?? [])
+        .map((m) => m.priority_product_id)
+        .filter((id): id is string => Boolean(id)),
+    ),
+  ];
+  if (priorityIds.length === 0) return { updated: 0 };
+
+  const { data: priorityProducts } = await supabase
+    .from("priority_products")
+    .select("id, prospective_suppliers, action_taken")
+    .in("id", priorityIds);
+
+  let updated = 0;
+  for (const p of (priorityProducts as
+    | { id: string; prospective_suppliers: string | null; action_taken: string | null }[]
+    | null) ?? []) {
+    const existingNames = (p.prospective_suppliers ?? "")
+      .split(",")
+      .map((n) => n.trim())
+      .filter(Boolean);
+    if (existingNames.includes(legalName)) continue;
+
+    const prospective_suppliers = [...existingNames, legalName].join(", ");
+    const patch: Record<string, string> = { prospective_suppliers };
+    if (!p.action_taken) {
+      patch.action_taken = `Matched via ${legalName}`;
+    }
+
+    const { error } = await supabase
+      .from("priority_products")
+      .update(patch)
+      .eq("id", p.id);
+    if (!error) updated += 1;
+  }
+
+  revalidatePath("/dashboard/priority");
+  revalidatePath(`/dashboard/suppliers/${supplierId}/report`);
+  return { updated };
 }
 
 /** Add a follow-up note to the supplier's actions log. */

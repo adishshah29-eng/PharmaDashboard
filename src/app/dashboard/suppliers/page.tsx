@@ -7,6 +7,13 @@ import { SuppliersFilterBar } from "./filter-bar";
 
 export const dynamic = "force-dynamic";
 
+const STATUS_STYLE: Record<string, string> = {
+  prospect: "bg-slate-100 text-slate-600",
+  in_negotiation: "bg-amber-100 text-amber-700",
+  active: "bg-emerald-100 text-emerald-700",
+  under_review: "bg-blue-100 text-blue-700",
+};
+
 // Curated columns for the on-screen table — the full record (including every
 // regulatory/technical/commercial/ethics/attachments detail and contacts) is
 // on each supplier's detail page. Exports are NOT limited to this list — see
@@ -53,7 +60,7 @@ export default async function SuppliersPage({
 
   return (
     <div>
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-semibold text-slate-900">Suppliers</h1>
           <p className="mt-1 text-sm text-slate-500">
@@ -62,7 +69,7 @@ export default async function SuppliersPage({
             record, or use Export for every column.
           </p>
         </div>
-        <div className="flex items-center gap-4">
+        <div className="flex flex-wrap items-center gap-3">
           <ExportButton
             filters={filters}
             availableColumns={DATASETS.suppliers.columns}
@@ -112,10 +119,18 @@ export default async function SuppliersPage({
                     {c === "legal_name" && row.id ? (
                       <Link
                         href={`/dashboard/suppliers/${row.id}`}
-                        className="font-medium text-slate-900 underline-offset-2 hover:underline"
+                        className="font-medium text-blue-700 underline-offset-2 hover:underline"
                       >
                         {String(row[c] ?? "")}
                       </Link>
+                    ) : c === "status" && row[c] ? (
+                      <span
+                        className={`rounded px-2 py-0.5 text-xs font-medium ${
+                          STATUS_STYLE[String(row[c])] ?? "bg-slate-100 text-slate-600"
+                        }`}
+                      >
+                        {String(row[c]).replace(/_/g, " ")}
+                      </span>
                     ) : (
                       formatCell(row[c])
                     )}

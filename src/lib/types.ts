@@ -10,7 +10,7 @@ export type SupplierStatus =
 
 export type MatchType = "full" | "partial_component" | "none";
 
-export type JobType = "kys_extraction" | "product_matching";
+export type JobType = "kys_extraction" | "product_matching" | "scorecard_scoring";
 export type JobStatus = "pending" | "processing" | "done" | "failed";
 
 export interface Profile {
@@ -71,6 +71,7 @@ export interface PriorityProduct {
   molecule: string | null;
   strength: string | null;
   form: string | null;
+  pack_presentation: string | null;
   priority_tier: "high" | "medium" | "low" | null;
   prospective_suppliers: string | null;
   action_taken: string | null;
@@ -105,6 +106,34 @@ export interface MatchRow {
   confidence: string | null;
   gemini_model_used: string | null;
   created_at: string;
+}
+
+export interface ScorecardCategory {
+  id: string;
+  sort_order: number;
+  key: string;
+  label: string;
+  weight: number;
+}
+
+export interface SupplierScorecardScore {
+  id: string;
+  supplier_id: string;
+  category_id: string;
+  score: number | null;
+  ai_suggested_score: number | null;
+  ai_reasoning: string | null;
+  remarks: string | null;
+  updated_by: string | null;
+  updated_at: string;
+}
+
+export interface SupplierScorecardSummary {
+  supplier_id: string;
+  total_weighted_score: number;
+  categories_scored: number;
+  categories_total: number;
+  tier: string;
 }
 
 export interface GeminiJob {

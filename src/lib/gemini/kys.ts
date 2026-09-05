@@ -1,53 +1,5 @@
-import { SchemaType, type ResponseSchema } from "@google/generative-ai";
 import { z } from "zod";
 import { generateJson, MODEL_EXTRACTION } from "./client";
-
-/**
- * KYS extraction — turn raw KYS-form text into structured supplier JSON.
- * Output is enforced to this shape by Gemini's responseSchema, then validated
- * again with zod before we trust it enough to write to the DB.
- */
-const kysResponseSchema: ResponseSchema = {
-  type: SchemaType.OBJECT,
-  properties: {
-    legal_name: { type: SchemaType.STRING },
-    country: { type: SchemaType.STRING },
-    status: { type: SchemaType.STRING, nullable: true },
-    evaluator: { type: SchemaType.STRING, nullable: true },
-    year_incorporated: { type: SchemaType.STRING, nullable: true },
-    website: { type: SchemaType.STRING, nullable: true },
-    registered_address: { type: SchemaType.STRING, nullable: true },
-    parent_company: { type: SchemaType.STRING, nullable: true },
-    product_categories: { type: SchemaType.STRING, nullable: true },
-    manufacturing_type: { type: SchemaType.STRING, nullable: true },
-    facilities_cities: { type: SchemaType.STRING, nullable: true },
-    export_countries: { type: SchemaType.STRING, nullable: true },
-    turnover_global: { type: SchemaType.NUMBER, nullable: true },
-    turnover_export: { type: SchemaType.NUMBER, nullable: true },
-    turnover_domestic: { type: SchemaType.NUMBER, nullable: true },
-    regulatory: { type: SchemaType.STRING, nullable: true, description: "JSON string of regulatory Y/N + details" },
-    technical: { type: SchemaType.STRING, nullable: true, description: "JSON string of technical-docs status" },
-    commercial: { type: SchemaType.STRING, nullable: true, description: "JSON string of commercial terms" },
-    ethics: { type: SchemaType.STRING, nullable: true, description: "JSON string of ethics/sanctions answers" },
-    red_flags: { type: SchemaType.STRING, nullable: true },
-    outstanding_info: { type: SchemaType.STRING, nullable: true },
-    preliminary_recommendation: { type: SchemaType.STRING, nullable: true },
-    contacts: {
-      type: SchemaType.ARRAY,
-      items: {
-        type: SchemaType.OBJECT,
-        properties: {
-          role: { type: SchemaType.STRING, nullable: true },
-          name: { type: SchemaType.STRING, nullable: true },
-          title: { type: SchemaType.STRING, nullable: true },
-          email: { type: SchemaType.STRING, nullable: true },
-          phone: { type: SchemaType.STRING, nullable: true },
-        },
-      },
-    },
-  },
-  required: ["legal_name"],
-};
 
 // jsonb groups arrive as JSON strings from the model; parse leniently.
 const jsonString = z
@@ -115,18 +67,10 @@ Rules:
  * Extract a supplier record from KYS-form text. Throws on invalid output.
  */
 export async function extractKys(text: string): Promise<KysExtraction> {
-  const raw = await generateJson<unknown>({
+  return await generateJson<KysExtraction>({
     model: MODEL_EXTRACTION,
     system: SYSTEM,
     prompt: `KYS form text:\n\n${text}`,
-    schema: kysResponseSchema,
+    schema: kysExtractionSchema,
   });
-
-  const parsed = kysExtractionSchema.safeParse(raw);
-  if (!parsed.success) {
-    throw new Error(
-      `KYS extraction failed schema validation: ${parsed.error.message}`,
-    );
-  }
-  return parsed.data;
 }

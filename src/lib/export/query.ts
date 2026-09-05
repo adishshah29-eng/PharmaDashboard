@@ -109,6 +109,26 @@ export const DATASETS: Record<ExportDataset, DatasetConfig> = {
     dateColumn: "created_at",
     defaultSort: { column: "product_name", dir: "asc" },
   },
+  priority_products: {
+    source: "priority_products",
+    columns: [
+      "product_name",
+      "molecule",
+      "strength",
+      "form",
+      "pack_presentation",
+      "priority_tier",
+      "prospective_suppliers",
+      "action_taken",
+      "created_at",
+    ],
+    searchColumns: ["product_name", "molecule", "prospective_suppliers"],
+    inFilters: ["priority_tier"],
+    eqFilters: [],
+    dateColumn: "created_at",
+    defaultSort: { column: "product_name", dir: "asc" },
+    hasId: true,
+  },
   coverage: {
     source: "coverage_matrix",
     columns: [

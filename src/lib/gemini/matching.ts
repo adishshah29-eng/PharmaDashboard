@@ -1,39 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { SchemaType, type ResponseSchema } from "@google/generative-ai";
 import { z } from "zod";
 import { generateJson, MODEL_MATCHING } from "./client";
 import type { GeminiJob, PriorityProduct, SupplierOfferedProduct } from "@/lib/types";
-
-const matchResponseSchema: ResponseSchema = {
-  type: SchemaType.OBJECT,
-  properties: {
-    matches: {
-      type: SchemaType.ARRAY,
-      items: {
-        type: SchemaType.OBJECT,
-        properties: {
-          priority_product_id: { type: SchemaType.STRING },
-          supplier_offered_product_id: { type: SchemaType.STRING },
-          match_type: {
-            type: SchemaType.STRING,
-            format: "enum",
-            enum: ["full", "partial_component"],
-          },
-          confidence: {
-            type: SchemaType.STRING,
-            format: "enum",
-            enum: ["high", "medium", "low"],
-            nullable: true,
-          },
-          ai_reasoning: { type: SchemaType.STRING },
-          remarks: { type: SchemaType.STRING, nullable: true },
-        },
-        required: ["priority_product_id", "supplier_offered_product_id", "match_type", "ai_reasoning"],
-      },
-    },
-  },
-  required: ["matches"],
-};
 
 const matchSchema = z.object({
   matches: z.array(
@@ -104,22 +72,17 @@ ${JSON.stringify(offeredList)}
 
 Return the matches.`;
 
-  const raw = await generateJson<unknown>({
+  const result = await generateJson({
     model: MODEL_MATCHING,
     system: SYSTEM,
     prompt,
-    schema: matchResponseSchema,
+    schema: matchSchema,
   });
-
-  const parsed = matchSchema.safeParse(raw);
-  if (!parsed.success) {
-    throw new Error(`matching failed schema validation: ${parsed.error.message}`);
-  }
 
   const validPriority = new Set(priorityList.map((p) => p.id));
   const validOffered = new Set(offeredList.map((o) => o.id));
 
-  const rows = parsed.data.matches
+  const rows = result.matches
     .filter(
       (m) =>
         validPriority.has(m.priority_product_id) &&
